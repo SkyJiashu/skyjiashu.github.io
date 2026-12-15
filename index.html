@@ -80,6 +80,10 @@
   #jl-study .j-orbit input{width:clamp(90px,13cqw,146px)}
   #jl-study .j-turn{width:40px;height:40px}
   #jl-study .j-turn:disabled{opacity:.32;cursor:default}
+  #jl-study .j-orbit{min-width:0}
+  #jl-study #auto-view{display:grid;place-items:center;flex:none;width:32px;height:36px;color:var(--muted)}
+  #jl-study #auto-view:hover{color:var(--blue)}
+  #jl-study #auto-view[aria-pressed=true] .start,#jl-study #auto-view[aria-pressed=false] .pause{display:none}
   #jl-study .section{border-top:1.5px solid var(--ink)}
   #jl-study .section-title,#jl-study .introline,#jl-study .contents,#jl-study .outlinks,#jl-study .contact-list,#jl-study .tracks,#jl-study .colophon{display:flex;align-items:center;flex-wrap:wrap}
   #jl-study .section-title,#jl-study .introline,#jl-study .colophon{justify-content:space-between;gap:14px}
@@ -272,9 +276,12 @@
           <button type="button" class="j-turn" aria-label="Turn left" data-az="向左转动">
             <svg width="19" height="16" viewBox="0 0 20 16" aria-hidden="true"><path d="M8 2 2 8l6 6M2 8h16" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
           </button>
-          <label class="j-orbit"><span data-z="视角">Viewpoint</span><input type="range" min="-90" max="90" step="1" value="-38" dir="ltr" aria-label="Viewing angle" data-az="观察角度"><output>−38°</output></label>
+          <label class="j-orbit"><span data-z="视角">Viewpoint</span><input type="range" min="-90" max="90" step="1" value="-38" dir="ltr" aria-label="Viewing angle" data-az="观察角度"><output aria-live="off">−38°</output></label>
           <button type="button" class="j-turn" aria-label="Turn right" data-az="向右转动">
             <svg width="19" height="16" viewBox="0 0 20 16" aria-hidden="true"><path d="m12 2 6 6-6 6M18 8H2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+          </button>
+          <button type="button" id="auto-view" aria-label="Pause automatic rotation">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path class="pause" d="M4 3h2.7v10H4zm5.3 0H12v10H9.3z"/><path class="start" d="M4 2 14 8 4 14Z"/></svg>
           </button>
         </figcaption>
       </figure>
@@ -468,7 +475,7 @@
  const root=document.getElementById("jl-study");
  const $=sel=>root.querySelector(sel);
  const board=$("#jl-bust canvas");
- const ctx=board.getContext("2d",{alpha:false});
+ const ctx=board.getContext("2d",{alpha:false,willReadFrequently:true});
  const raw=atob($("#jl-geometry").textContent.trim());
  const blob=Uint8Array.from(raw,x=>x.charCodeAt(0)).buffer;
  const [V,F]=new Uint32Array(blob,0,2);
@@ -573,11 +580,13 @@
    try{localStorage.setItem('jl.viewpoint.v1',JSON.stringify({view:state.view}))}catch{}
  }
  function view(v){
-   state.view=Math.min(90,Math.max(-90,Math.round(v)));
-   range.value=String(state.view);
-   readout.textContent=(state.view<0?"−":state.view>0?"+":"")+Math.abs(state.view)+"°";
-   turns[0].disabled=state.view===-90;
-   turns[1].disabled=state.view===90;
+   state.view=Math.min(90,Math.max(-90,v));
+   const degrees=Math.round(state.view);
+   if(range.valueAsNumber!==degrees)range.value=String(degrees);
+   const label=(degrees<0?"−":degrees>0?"+":"")+Math.abs(degrees)+"°";
+   if(readout.textContent!==label)readout.textContent=label;
+   turns[0].disabled=degrees===-90;
+   turns[1].disabled=degrees===90;
    print(state.view);
  }
  function restore(prev){
@@ -587,14 +596,74 @@
    }
    ink();textView();view(state.view);
  }
+ const autoView=$("#auto-view"),reduceMotion=matchMedia("(prefers-reduced-motion: reduce)");
+ let automatic=!reduceMotion.matches, inView=false, pointer=null, held=null;
+ let raf=0, resume=0, pauseUntil=0;
+ function rotationLabel(){
+   const cn=state.lang==="zh-CN";
+   const label=automatic?(cn?"暂停自动旋转":"Pause automatic rotation"):(cn?"开启自动旋转":"Start automatic rotation");
+   autoView.title=label;
+   autoView.setAttribute("aria-label",label);
+   autoView.setAttribute("aria-pressed",String(automatic));
+ }
+ // Each half-turn starts at the actual pose, including after a manual adjustment.
+ function sweep(){
+   const from=state.view,to=from>0?-52:52;
+   const duration=Math.abs(to-from)*90;
+   const start=performance.now();
+   let last=0;
+   function step(now){
+     const t=Math.min(1,Math.max(0,(now-start)/duration));
+     if(now-last>=32||t===1){
+       view(from+(to-from)*(.5-.5*cos(Math.PI*t)));
+       last=now;
+     }
+     if(t===1)sweep();
+     else raf=requestAnimationFrame(step);
+   }
+   raf=requestAnimationFrame(step);
+ }
+ function syncRotation(){
+   cancelAnimationFrame(raf);clearTimeout(resume);
+   if(!automatic||!inView||document.hidden||held!==null)return;
+   resume=setTimeout(sweep,Math.max(0,pauseUntil-performance.now()));
+ }
+ function manualView(v){
+   pauseUntil=performance.now()+5000;
+   syncRotation();
+   view(v);
+ }
+ autoView.addEventListener("click",()=>{
+   automatic=!automatic;pauseUntil=0;
+   rotationLabel();syncRotation();
+ });
+ reduceMotion.addEventListener("change",()=>{
+   automatic=!reduceMotion.matches;
+   rotationLabel();syncRotation();
+ });
+ document.addEventListener("visibilitychange",syncRotation);
+ new IntersectionObserver(([entry])=>{
+   inView=entry.isIntersecting;syncRotation();
+ }).observe(board);
+ rotationLabel();
  turns.forEach((btn,i)=>btn.addEventListener("click",()=>{
    const stops=[-90,-75,-60,-38,-18,0,18,38,60,75,90];
-   const target=i?stops.find(x=>x>state.view):stops.reverse().find(x=>x<state.view);
-   view(target??(i?90:-90));save();
+   const current=Math.round(state.view);
+   const target=i?stops.find(x=>x>current):stops.reverse().find(x=>x<current);
+   manualView(target??(i?90:-90));save();
  }));
- range.addEventListener("input",()=>view(range.valueAsNumber));
+ range.addEventListener("input",()=>manualView(range.valueAsNumber));
  range.addEventListener("change",save);
- let pointer=null;
+ $("#jl-bust").addEventListener("pointerdown",e=>{
+   if(e.isPrimary&&e.button===0&&!autoView.contains(e.target)){
+     held=e.pointerId;syncRotation();
+   }
+ },true);
+ function release(e){
+   if(held!==e.pointerId)return;
+   held=null;pauseUntil=performance.now()+5000;syncRotation();
+ }
+ for(const type of ["pointerup","pointercancel"])window.addEventListener(type,release,true);
  board.addEventListener("pointerdown",e=>{
    if(!e.isPrimary||e.button!==0)return;
    board.setPointerCapture(e.pointerId);pointer={id:e.pointerId,x:e.clientX,start:state.view};
@@ -602,7 +671,7 @@
  board.addEventListener("pointermove",e=>{
    if(pointer?.id!==e.pointerId)return;
    const v=pointer.start+185*(e.clientX-pointer.x)/board.clientWidth;
-   if(Math.round(v)!==state.view)view(v);
+   if(Math.round(v)!==Math.round(state.view))view(Math.round(v));
  });
  board.addEventListener("lostpointercapture",()=>{pointer=null;save()});
  let saved=null;
@@ -616,11 +685,11 @@ const rail=$("#rail"),toggle=$("#music-toggle"),jump=$("#jump"),audio=$("#jl-mus
 const zoom=$("#magnify"), close=$("#dismiss"), frame=$(".zoom-frame");
 let original=null,figure=null;
 const storeKey="jl.bgm.v2";
-let pref={track:"moon",enabled:false};
+let pref={track:"moon",enabled:true};
 try{
   const p=JSON.parse(localStorage.getItem(storeKey));
   if(p?.track==="smoke")pref.track="smoke";
-  pref.enabled=p?.enabled===true;
+  pref.enabled=p?.enabled!==false;
 }catch{}
 function remember(){
   try{localStorage.setItem(storeKey,JSON.stringify(pref))}catch{}
@@ -637,7 +706,7 @@ function musicLabels(){
   toggle.setAttribute("aria-pressed",String(on));
   tracks.forEach(btn=>btn.setAttribute("aria-pressed",String(btn.dataset.track===pref.track)));
 }
-let sourceName="";
+let sourceName="",waitingForGesture=false;
 function setAudio(){
   if(sourceName===pref.track)return;
   sourceName=pref.track;
@@ -645,11 +714,14 @@ function setAudio(){
   audio.src=song.dataset.src||"data:audio/mpeg;base64,"+song.textContent.trim();
 }
 async function startMusic(){
+  waitingForGesture=false;
   setAudio();
   try{
     await audio.play();
   }catch(err){
-    if(err.name!=="AbortError"&&err.name!=="NotAllowedError"){
+    if(err.name==="NotAllowedError"){
+      waitingForGesture=pref.enabled && audio.paused;
+    }else if(err.name!=="AbortError"){
       describe(toggle,chinese()?"音轨未能播放":"Playback unavailable");
       return;
     }
@@ -657,23 +729,31 @@ async function startMusic(){
   musicLabels();
 }
 audio.volume=.29;
+// A fresh browser may require a real user gesture before playing audible media.
+function onActivation(e){
+  if(!waitingForGesture||!pref.enabled||!e.isTrusted)return;
+  if(e.target.closest?.("#music-toggle,[data-track]"))return;
+  if(e.type==="keydown"&&(e.ctrlKey||e.metaKey||e.altKey||e.key==="Escape"))return;
+  startMusic();
+}
+for(const e of ["click","pointerup","keydown"])document.addEventListener(e,onActivation,true);
 toggle.addEventListener("click",()=>{
   pref.enabled=audio.paused;
   if(pref.enabled)startMusic();else audio.pause();
   remember();musicLabels();
 });
 tracks.forEach(btn=>btn.addEventListener("click",()=>{
-  if(btn.dataset.track===pref.track)return;
-  const wasPlaying=!audio.paused;
+  if(btn.dataset.track===pref.track&&!waitingForGesture)return;
+  const shouldPlay=pref.enabled && (!audio.paused||waitingForGesture);
   pref.track=btn.dataset.track;
-  if(wasPlaying)startMusic();
+  if(shouldPlay)startMusic();
   remember();musicLabels();
 }));
 for(const event of ["pause","play","playing"])audio.addEventListener(event,musicLabels);
 window.addEventListener("storage",event=>{
   if(event.key!==storeKey||!event.newValue)return;
   const update=JSON.parse(event.newValue);
-  if(update.enabled===false){pref.enabled=false;audio.pause()}
+  if(update.enabled===false){pref.enabled=false;waitingForGesture=false;audio.pause()}
   if(audio.paused && ["moon","smoke"].includes(update.track))pref.track=update.track;
   musicLabels();
 });
@@ -710,7 +790,7 @@ languages.forEach(el=>el.addEventListener("click",()=>{
   const offset=pos?.getBoundingClientRect().top||0;
   state.lang=el.lang;
   try{localStorage.setItem('jl.language.v2',state.lang)}catch{}
-  textView();translateFigs();musicLabels();save();
+  textView();translateFigs();musicLabels();rotationLabel();
   if(last)window.scrollTo(0,document.documentElement.scrollHeight);
   else if(pos && scrollY>100)window.scrollBy(0,pos.getBoundingClientRect().top-offset);
   navState();
