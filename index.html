@@ -144,8 +144,14 @@
   #jl-study .contact-list {padding-top:26px;gap:15px 30px;font-size:clamp(14px,1.65cqw,18px);color:var(--blue)}
   #jl-study .contact-list a:first-child{font-weight:650;letter-spacing:-.025em;font-size:clamp(19px,2.6cqw,29px);margin-right:auto;color:var(--ink);overflow-wrap:anywhere}
   #jl-study .after{margin-top:15px}
-  #jl-study #performance{margin-top:32px;border-top:1px solid var(--hair);padding-top:28px}
-  #jl-study #performance h3{font-size:clamp(21px,2.8cqw,30px)}
+  #jl-study .j-nav .short{display:none}
+  @media(max-width:1120px){
+    #jl-study .j-nav a span:first-child{display:none}
+    #jl-study .j-nav .short{display:inline}
+  }
+  #jl-study #performance{padding-bottom:clamp(28px,3.6cqw,45px)}
+  #jl-study #performance h3{font-size:clamp(20px,2.8cqw,30px);margin-top:26px}
+  #jl-study #perf-chart:empty{height:244px}
   #jl-study .perf-legend{display:flex;gap:24px;align-items:center;font-size:14px}
   #jl-study .perf-legend span:before{content:"";display:inline-block;vertical-align:middle;width:22px;margin-right:8px;border-top:3px solid var(--blue)}
   #jl-study .perf-legend span+span:before{border-top:3px dashed #ce5c24}
@@ -256,8 +262,9 @@
       </a>
       <nav class="j-nav" aria-label="Sections" data-az="网站栏目">
         <a href="#research" data-z="研究">Research</a>
-        <a href="#engineering" data-z="工程">Engineering</a>
-        <a href="#cv" data-z="经历">Experience</a>
+        <a href="#engineering"><span data-z="工程">Engineering</span><span class="short" data-z="工程">Code</span></a>
+        <a href="#cv"><span data-z="经历">Experience</span><span class="short" data-z="经历">CV</span></a>
+        <a href="#performance"><span data-z="研究之外">Beyond research</span><span class="short" data-z="研究之外">Beyond</span></a>
         <a href="#contact" data-z="联系">Contact</a>
       </nav>
       <div class="j-lang" role="group" aria-label="Language / 语言">
@@ -429,26 +436,27 @@
       <article><time>2014 – 2018</time><h4 data-z="罗格斯大学">Rutgers University</h4><div><b data-z="计算机科学学士">BSc in Computer Science</b><p data-z="美国新泽西州新布朗斯维克市 · 优等荣誉毕业">New Brunswick · Cum laude</p></div></article>
     </div>
   </section>
+  <section id="performance" class="section" aria-labelledby="outside-title">
+    <div class="section-title">
+      <h2 id="outside-title"><span class="number">04</span><span data-z="研究之外">Beyond research</span></h2>
+      <span class="role" id="perf-date"></span>
+    </div>
+    <h3 id="perf-title" data-z="个人量化交易 · 实盘净值与 BTC 基准">Systematic trading · Live performance vs. BTC</h3>
+    <div class="perf-legend"><span data-z="实盘净值">Live portfolio</span><span data-z="BTC 基准">BTC benchmark</span></div>
+    <svg id="perf-chart" role="img" aria-labelledby="perf-title"></svg>
+    <p id="perf-error" hidden data-z="图表暂时无法加载。">Chart temporarily unavailable.</p>
+    <p id="perf-note" data-z="两条曲线同期从 100 起算。实盘净值已剔除出入金影响。每 6 小时更新。">Both series start at 100. The portfolio uses time-weighted returns to exclude deposits and withdrawals. Updated every six hours.</p>
+    <script type="application/json" id="perf-local"></script>
+  </section>
 </main>
 <footer id="contact" class="section">
-  <div class="section-title"><h2><span class="number">04</span><span data-z="联系我">Contact</span></h2></div>
+  <div class="section-title"><h2><span class="number">05</span><span data-z="联系我">Contact</span></h2></div>
   <div class="contact-list">
     <a href="mailto:Jiashu.Liao@glasgow.ac.uk">Jiashu.Liao@glasgow.ac.uk</a>
     <a class="j-ext" href="https://www.gla.ac.uk/schools/computing/staff/jiashuliao/" target="_blank" rel="noopener noreferrer" data-z="学校主页">Glasgow</a>
     <a class="j-ext" href="https://www.linkedin.com/in/jiashu-liao-3b0a43149/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
     <a class="j-ext" href="https://github.com/SkyJiashu" target="_blank" rel="noopener noreferrer">GitHub</a>
   </div>
-  <section id="performance" hidden aria-labelledby="perf-title">
-    <div class="introline">
-      <span class="meta" data-z="研究之外 · 个人量化交易">After hours · Systematic trading</span>
-      <span class="role" id="perf-date"></span>
-    </div>
-    <h3 id="perf-title" data-z="实盘净值与 BTC 基准">Live performance vs. BTC</h3>
-    <div class="perf-legend"><span data-z="实盘净值">Live portfolio</span><span data-z="BTC 基准">BTC benchmark</span></div>
-    <svg id="perf-chart" role="img" aria-labelledby="perf-title"></svg>
-    <p id="perf-note" data-z="两条曲线同期从 100 起算。实盘净值已剔除出入金影响。每 6 小时更新。">Both series start at 100. The portfolio uses time-weighted returns to exclude deposits and withdrawals. Updated every six hours.</p>
-    <script type="application/json" id="perf-local"></script>
-  </section>
   <div class="colophon">
     <div class="tracks" role="group" aria-label="Choose background music" data-az="选择背景音乐">
       <span data-z="配乐 · 8-BIT">Music · 8-BIT</span>
@@ -797,7 +805,11 @@ function navState(){
   const upwards=window.scrollY>Math.min(185,window.innerHeight*.3);
   jump.classList.toggle("up",upwards);
   describe(jump,chinese()?(upwards?"回到顶部":"前往页底"):(upwards?"Back to top":"Go to bottom"));
-  const active=atEnd?sections.length-1:sections.reduce((idx,s,i)=>s.getBoundingClientRect().top<=window.innerHeight*.3?i:idx,-1);
+  let active=sections.reduce((idx,s,i)=>s.getBoundingClientRect().top<=window.innerHeight*.3?i:idx,-1);
+  if(atEnd){
+    const target=sections.findIndex(s=>("#"+s.id)===location.hash&&s.getBoundingClientRect().top>=0);
+    active=target>=0?target:sections.length-1;
+  }
   nav.forEach((a,i)=>{if(i===active)a.setAttribute("aria-current","location");else a.removeAttribute("aria-current")});
 }
 let ticking=false;
@@ -903,11 +915,16 @@ function drawPerformance(){
 async function loadPerformance(){
   const offline=$("#perf-local").textContent.trim();
   const sample=offline?JSON.parse(offline):await fetch("assets/performance.json",{credentials:"omit"}).then(r=>r.json());
-  if(!Array.isArray(sample)||sample.length<2||!sample.every((p,i)=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)&&(!i||p[0]>sample[i-1][0])))return;
-  series=sample;panel.hidden=false;drawPerformance();
+  if(!Array.isArray(sample)||sample.length<2||!sample.every((p,i)=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)&&(!i||p[0]>sample[i-1][0])))throw Error("curve");
+  series=sample;drawPerformance();updateNav();
   new ResizeObserver(drawPerformance).observe(panel);
 }
-loadPerformance().catch(()=>{panel.hidden=true});
+loadPerformance().catch(()=>{
+  chart.setAttribute("hidden","");
+  $(".perf-legend").hidden=true;
+  $("#perf-note").hidden=true;
+  $("#perf-error").hidden=false;
+});
 
 })();
 </script>
